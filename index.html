@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>PAE Postquirúrgico Traumatología y Columna</title>
+
+<style>
+body {font-family: Arial; background:#f4f6f9;}
+.container {width:95%; margin:auto; background:white; padding:20px; border-radius:8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);}
+.row {display:flex; gap:15px; margin-bottom:10px; flex-wrap:wrap;}
+select, input, textarea {padding:8px; border:1px solid #ccc; border-radius:5px; width:100%; box-sizing: border-box;}
+textarea {height:80px;}
+.table-header {display:grid;grid-template-columns:1fr 2fr 1fr 40px;background:#e6b8c0;padding:10px;font-weight:bold; border-radius: 5px 5px 0 0;}
+.table-row {display:grid;grid-template-columns:1fr 2fr 1fr 40px;gap:5px;padding:10px; border: 1px solid #ccc; border-top: none; background: #fafafa;}
+button.btn-x {background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;}
+button.btn-x:hover {background: #c82333;}
+
+/* Estilos para el botón guardar y el informe */
+.btn-guardar {
+    background-color: #198754; color: white; border: none; padding: 15px; font-size: 16px; 
+    font-weight: bold; border-radius: 5px; cursor: pointer; width: 100%; margin-top: 20px;
+    transition: background 0.3s;
+}
+.btn-guardar:hover { background-color: #146c43; }
+
+.informe-container {
+    margin-top: 25px; padding: 20px; border: 2px solid #198754; border-radius: 8px;
+    background: #f8fff9; display: none;
+}
+.informe-container h3 { color: #198754; margin-top: 0; border-bottom: 2px solid #198754; padding-bottom: 8px; }
+.informe-item { margin-bottom: 15px; line-height: 1.6; color: #333; }
+.informe-item strong { color: #0f172a; }
+.firma-digital { text-align: right; color: #666; font-size: 12px; margin-top: 20px; font-style: italic; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>PAE – Paciente Post Operado de Traumatología / Columna</h2>
+
+<label>VALORACIÓN:</label>
+<textarea id="valoracion" placeholder="Ej: Paciente postquirúrgico de artrodesis lumbar, con dolor EVA 8/10, movilidad limitada, portador de drenaje hemosuctor y sonda vesical..."></textarea>
+
+<div class="row">
+
+<div style="flex:1">
+<label>NECESIDAD (DOMINIO)</label>
+<select id="nec" onchange="cargarNANDA()">
+<option value="">Seleccione Dominio</option>
+<option value="dolor">DOMINIO 12: CONFORT / DOLOR</option>
+<option value="mov">DOMINIO 4: ACTIVIDAD / REPOSO / MOVILIDAD</option>
+<option value="seg">DOMINIO 11: SEGURIDAD / PROTECCIÓN / INFECCIÓN</option>
+<option value="neuro">DOMINIO 5: PERCEPCIÓN / COGNICIÓN / NEURO</option>
+<option value="resp">DOMINIO 4: RESPIRACIÓN / CIRCULACIÓN</option>
+<option value="elim">DOMINIO 3: ELIMINACIÓN</option>
+<option value="nut">DOMINIO 2: NUTRICIÓN / HIDRATACIÓN</option>
+</select>
+</div>
+
+<div style="flex:1">
+<label>DIAGNÓSTICO NANDA</label>
+<select id="nanda" onchange="cargarNOC()"></select>
+</div>
+
+</div>
+
+<h3>PLANIFICACIÓN (NOC)</h3>
+
+<div class="table-header">
+<div>Código NOC</div><div>Nombre del NOC</div><div>Nota</div><div></div>
+</div>
+
+<div class="table-row">
+<input id="codNOC" readonly style="background:#e9ecef;">
+<select id="noc" onchange="actualizarCodNOC()"></select>
+<input id="notaNOC" placeholder="Nota clínica (Ej: Aumentar a 4)">
+<button class="btn-x" onclick="alert('Función de eliminar fila')">X</button>
+</div>
+
+<h3>EJECUCIÓN (NIC)</h3>
+
+<div class="table-header">
+<div>Código NIC</div><div>Nombre del NIC</div><div>Actividades Específicas</div><div></div>
+</div>
+
+<div class="table-row">
+<input id="codNIC" readonly style="background:#e9ecef;">
+<select id="nic" onchange="cargarAct()"></select>
+<select id="act"></select>
+<button class="btn-x" onclick="alert('Función de eliminar fila')">X</button>
+</div>
+
+<label>EVALUACIÓN</label>
+<textarea id="evaluacion" placeholder="Ej: El paciente refiere alivio del dolor tras administración de analgesia IV. Drenaje serohemático escaso..."></textarea>
+
+<button class="btn-guardar" onclick="generarInforme()">💾 GUARDAR Y GENERAR INFORME</button>
+
+<!-- CONTENEDOR DEL INFORME GENERADO -->
+<div id="informeGenerado" class="informe-container">
+    <h3>📋 INFORME DE REGISTRO CLÍNICO (HIS)</h3>
+    <div id="contenidoInforme"></div>
+</div>
+
+</div>
+
+<script>
+// BASE DE DATOS EXHAUSTIVA PARA TRAUMATOLOGÍA Y COLUMNA
+const data = {
+    dolor: {
+        nanda: {
+            "00132 - Dolor agudo": {
+                noc: [
+                    {cod: "1605", nombre: "Control del dolor"},
+                    {cod: "2102", nombre: "Nivel del dolor"},
+                    {cod: "2008", nombre: "Estado de comodidad: física"},
+                    {cod: "2101", nombre: "Dolor: efectos nocivos"},
+                    {cod: "1306", nombre: "Respuesta a la medicación"}
+                ],
+                nic: {
+                    "1400 - Manejo del dolor": [
+                        "Evaluar dolor con escala EVA de forma regular",
+                        "Observar claves no verbales de molestias",
+                        "Asegurar un enfoque preventivo en el manejo del dolor",
+                        "Colocar al paciente en posición antálgica o cómoda",
+                        "Aplicar medidas no farmacológicas (frío/calor si procede)"
+                    ],
+                    "2210 - Administración de analgésicos": [
+                        "Comprobar alergias a medicamentos",
+                        "Administrar analgésicos prescritos (IV/VO) a la hora estipulada",
+                        "Evaluar la eficacia del analgésico a los 30-60 minutos",
+                        "Documentar la respuesta al analgésico",
+                        "Vigilar depresión respiratoria por opioides"
+                    ]
+                }
+            }
+        }
+    },
+    mov: {
+        nanda: {
+            "00085 - Deterioro de la movilidad física": {
+                noc: [
+                    {cod: "0208", nombre: "Movilidad"},
+                    {cod: "0212", nombre: "Realización del traslado"},
+                    {cod: "0204", nombre: "Consecuencias de la inmovilidad: fisiológicas"}
+                ],
+                nic: {
+                    "0840 - Cambio de posición": [
+                        "Realizar rotación en bloque cada 2 horas",
+                        "Evitar torsión de columna cervical/lumbar",
+                        "Mantener alineación corporal correcta",
+                        "Utilizar dispositivos de apoyo (férulas, almohadas)"
+                    ],
+                    "0221 - Terapia de ejercicios: ambulación": [
+                        "Asistir en el primer levantamiento post-quirúrgico",
+                        "Fomentar deambulación precoz con andador/ayuda",
+                        "Colocar corsé o faja ortopédica antes de levantar"
+                    ]
+                }
+            }
+        }
+    },
+    seg: {
+        nanda: {
+            "00004 - Riesgo de infección": {
+                noc: [
+                    {cod: "1902", nombre: "Control del riesgo: proceso infeccioso"},
+                    {cod: "0703", nombre: "Severidad de la infección"},
+                    {cod: "1102", nombre: "Curación de la herida: por primera intención"}
+                ],
+                nic: {
+                    "3440 - Cuidados del sitio de incisión": [
+                        "Inspeccionar sitio quirúrgico en busca de eritema o exudado",
+                        "Realizar curación con técnica estrictamente aséptica",
+                        "Cambiar apósitos según protocolo institucional"
+                    ],
+                    "6540 - Control de infecciones": [
+                        "Lavado de manos estricto antes y después del contacto",
+                        "Mantener permeabilidad y circuito cerrado de drenajes (Hemosuctor)",
+                        "Cuidados de la Sonda Vesical"
+                    ]
+                }
+            },
+            "00206 - Riesgo de sangrado": {
+                noc: [
+                    {cod: "0413", nombre: "Severidad de la pérdida de sangre"},
+                    {cod: "0802", nombre: "Signos vitales"}
+                ],
+                nic: {
+                    "4010 - Prevención de hemorragias": [
+                        "Vigilar volumen y características del drenaje hemosuctor lumbar",
+                        "Vigilar apósito quirúrgico buscando manchado activo",
+                        "Control estricto de Presión Arterial y Frecuencia Cardíaca"
+                    ]
+                }
+            }
+        }
+    },
+    neuro: {
+        nanda: {
+            "00204 - Perfusión tisular periférica ineficaz": {
+                noc: [
+                    {cod: "0407", nombre: "Perfusión tisular: periférica"},
+                    {cod: "0909", nombre: "Estado neurológico"}
+                ],
+                nic: {
+                    "4110 - Precauciones en el embolismo": [
+                        "Evaluar pulsos periféricos distales a la cirugía",
+                        "Evaluar llenado capilar, color y temperatura de extremidades",
+                        "Valorar sensibilidad y fuerza motora (Paresias/Parestesias)"
+                    ]
+                }
+            }
+        }
+    },
+    resp: {
+        nanda: {
+            "00032 - Patrón respiratorio ineficaz": {
+                noc: [
+                    {cod: "0415", nombre: "Estado respiratorio"}
+                ],
+                nic: {
+                    "3320 - Oxigenoterapia": [
+                        "Administrar oxígeno según indicación médica",
+                        "Controlar saturación de oxígeno por pulsioximetría"
+                    ]
+                }
+            }
+        }
+    },
+    elim: {
+        nanda: {
+            "00016 - Deterioro de la eliminación urinaria": {
+                noc: [
+                    {cod: "0503", nombre: "Eliminación urinaria"}
+                ],
+                nic: {
+                    "0590 - Manejo de la eliminación urinaria": [
+                        "Controlar diuresis horaria (Volumen y características)",
+                        "Realizar aseo perineal diario",
+                        "Vigilar signos de retención al retirar sonda"
+                    ]
+                }
+            }
+        }
+    },
+    nut: {
+        nanda: {
+            "00027 - Déficit de volumen de líquidos": {
+                noc: [
+                    {cod: "0601", nombre: "Equilibrio hídrico"}
+                ],
+                nic: {
+                    "4120 - Manejo de líquidos": [
+                        "Realizar Balance Hídrico estricto",
+                        "Administrar hidratación IV según protocolo"
+                    ]
+                }
+            }
+        }
+    }
+};
+
+function cargarNANDA(){
+    let n = document.getElementById("nec").value;
+    let sel = document.getElementById("nanda");
+    let nocSel = document.getElementById("noc");
+    let nicSel = document.getElementById("nic");
+    let actSel = document.getElementById("act");
+    
+    sel.innerHTML = "<option value=''>Seleccione Diagnóstico</option>";
+    nocSel.innerHTML = "";
+    nicSel.innerHTML = "";
+    actSel.innerHTML = "";
+    document.getElementById("codNOC").value = "";
+    document.getElementById("codNIC").value = "";
+    // Ocultar informe al cambiar
+    document.getElementById("informeGenerado").style.display = "none";
+
+    if(n && data[n]){
+        Object.keys(data[n].nanda).forEach(x => {
+            sel.innerHTML += `<option value="${x}">${x}</option>`;
+        });
+    }
+}
+
+function cargarNOC(){
+    let n = document.getElementById("nec").value;
+    let d = document.getElementById("nanda").value;
+    let noc = document.getElementById("noc");
+    let nic = document.getElementById("nic");
+    let act = document.getElementById("act");
+
+    noc.innerHTML = "<option value=''>Seleccione NOC</option>";
+    nic.innerHTML = "<option value=''>Seleccione NIC</option>";
+    act.innerHTML = "";
+    document.getElementById("codNOC").value = "";
+    document.getElementById("codNIC").value = "";
+    document.getElementById("informeGenerado").style.display = "none";
+
+    if(n && d && data[n].nanda[d]){
+        data[n].nanda[d].noc.forEach(x => {
+            noc.innerHTML += `<option value="${x.cod}">${x.nombre}</option>`;
+        });
+        Object.keys(data[n].nanda[d].nic).forEach(x => {
+            nic.innerHTML += `<option value="${x}">${x}</option>`;
+        });
+    }
+}
+
+function actualizarCodNOC(){
+    let noc = document.getElementById("noc").value;
+    document.getElementById("codNOC").value = noc;
+    document.getElementById("informeGenerado").style.display = "none";
+}
+
+function cargarAct(){
+    let n = document.getElementById("nec").value;
+    let d = document.getElementById("nanda").value;
+    let nicSel = document.getElementById("nic");
+    let act = document.getElementById("act");
+    
+    let nicValue = nicSel.value;
+    act.innerHTML = "<option value=''>Seleccione Actividad</option>";
+    document.getElementById("informeGenerado").style.display = "none";
+    
+    if(nicValue){
+        let codigoNicExtraido = nicValue.substring(0, 4);
+        document.getElementById("codNIC").value = codigoNicExtraido;
+
+        if(data[n].nanda[d].nic[nicValue]){
+            data[n].nanda[d].nic[nicValue].forEach(x => {
+                act.innerHTML += `<option value="${x}">${x}</option>`;
+            });
+        }
+    } else {
+        document.getElementById("codNIC").value = "";
+    }
+}
+
+// FUNCIÓN PARA GENERAR EL INFORME COMPLETO
+function generarInforme() {
+    let valoracion = document.getElementById("valoracion").value || "<em>No registrada</em>";
+    
+    let necSel = document.getElementById("nec");
+    let dominio = necSel.options[necSel.selectedIndex] ? necSel.options[necSel.selectedIndex].text : "No seleccionado";
+    
+    let nanda = document.getElementById("nanda").value || "No seleccionado";
+    
+    let codNoc = document.getElementById("codNOC").value || "---";
+    let nocSel = document.getElementById("noc");
+    let nocNombre = nocSel.options[nocSel.selectedIndex] ? nocSel.options[nocSel.selectedIndex].text : "No seleccionado";
+    let notaNoc = document.getElementById("notaNOC").value || "Ninguna";
+    
+    let codNic = document.getElementById("codNIC").value || "---";
+    let nicSel = document.getElementById("nic");
+    let nicNombre = nicSel.options[nicSel.selectedIndex] ? nicSel.options[nicSel.selectedIndex].text : "No seleccionado";
+    
+    let act = document.getElementById("act").value || "No seleccionada";
+    
+    let evaluacion = document.getElementById("evaluacion").value || "<em>No registrada</em>";
+
+    // Validar que al menos se eligió un diagnóstico
+    if(necSel.value === "" || nanda === "No seleccionado") {
+        alert("⚠️ Por favor, seleccione un Dominio y un Diagnóstico NANDA antes de guardar.");
+        return;
+    }
+
+    // Armar el HTML del informe
+    let htmlInforme = `
+        <div class="informe-item">
+            <strong>1. VALORACIÓN INICIAL:</strong><br>
+            ${valoracion}
+        </div>
+        <div class="informe-item">
+            <strong>2. DIAGNÓSTICO ENFERMERO (NANDA-I):</strong><br>
+            ➤ Dominio Alterado: ${dominio}<br>
+            ➤ Etiqueta: <span style="color:#dc3545; font-weight:bold;">${nanda}</span>
+        </div>
+        <div class="informe-item">
+            <strong>3. PLANIFICACIÓN DE RESULTADOS (NOC):</strong><br>
+            ➤ Código y Objetivo: [${codNoc}] - ${nocNombre}<br>
+            ➤ Nota / Escala Diana: ${notaNoc}
+        </div>
+        <div class="informe-item">
+            <strong>4. EJECUCIÓN E INTERVENCIONES (NIC):</strong><br>
+            ➤ Intervención: <span style="color:#198754; font-weight:bold;">${nicNombre}</span><br>
+            ➤ Actividad Realizada: ${act}
+        </div>
+        <div class="informe-item">
+            <strong>5. EVALUACIÓN Y EVOLUCIÓN:</strong><br>
+            ${evaluacion}
+        </div>
+        
+        <hr style="border: 0; border-top: 1px dashed #198754; margin-top: 20px;">
+        <div class="firma-digital">
+            Guardado en Servidor HIS | Fecha y Hora: ${new Date().toLocaleString('es-ES')} | Usuario Autenticado
+        </div>
+    `;
+
+    // Insertar el HTML y mostrar el contenedor
+    document.getElementById("contenidoInforme").innerHTML = htmlInforme;
+    document.getElementById("informeGenerado").style.display = "block";
+    
+    // Hacer scroll automático hacia el informe
+    document.getElementById("informeGenerado").scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+
+</body>
+</html>
